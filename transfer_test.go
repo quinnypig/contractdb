@@ -119,16 +119,17 @@ func TestIXFRDeltaReplay(t *testing.T) {
 	w := &streamWriter{proto: "tcp"}
 	handleIXFR(h, w, req)
 
-	var sawOld, sawNew, sawFinalSOA bool
+	var oldCount, newCount int
+	var sawFinalSOA bool
 	for i, m := range w.msgs {
 		for _, rr := range m.Answer {
 			switch v := rr.(type) {
 			case *dns.TXT:
-				if strings.Contains(v.Txt[0], "migrated") && containsRR(oldRRs, rr) == false {
-					sawNew = true
+				if containsRR(newRRs, v) {
+					newCount++
 				}
-				if strings.Contains(v.Txt[0], `"pk":"user.alice"`) && !strings.Contains(v.Txt[0], ":") {
-					sawOld = true
+				if containsRR(oldRRs, v) {
+					oldCount++
 				}
 			case *dns.SOA:
 				if i == len(w.msgs)-1 {
@@ -143,8 +144,9 @@ func TestIXFRDeltaReplay(t *testing.T) {
 	if !sawFinalSOA {
 		t.Error("missing final SOA")
 	}
-	_ = sawOld
-	_ = sawNew
+	if oldCount != 1 || newCount != 1 {
+		t.Errorf("IXFR payload counts: removed=%d added=%d, want one of each", oldCount, newCount)
+	}
 }
 
 func containsRR(set []dns.RR, rr dns.RR) bool {
