@@ -423,7 +423,7 @@ func cmdStop(args []string) {
 	if err != nil {
 		log.Fatalf("no pidfile: %v", err)
 	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(pidStr)))
+	pid, err := parsePID(string(pidStr))
 	if err != nil {
 		log.Fatalf("bad pidfile: %v", err)
 	}
@@ -431,6 +431,17 @@ func cmdStop(args []string) {
 		log.Fatalf("signal %d: %v", pid, err)
 	}
 	fmt.Println("sent SIGTERM to", pid)
+}
+
+func parsePID(contents string) (int, error) {
+	pid, err := strconv.Atoi(strings.TrimSpace(contents))
+	if err != nil {
+		return 0, err
+	}
+	if pid <= 0 {
+		return 0, fmt.Errorf("PID must be positive, got %d", pid)
+	}
+	return pid, nil
 }
 
 func cmdHealthcheck(args []string) {
