@@ -100,6 +100,7 @@ An UPDATE inserts or replaces an item with an IN/TXT record and deletes it with 
 
 - DynamoDB items are represented as JSON, so DynamoDB binary/set type distinctions are not fully reversible through UPDATE payloads.
 - The IXFR journal is in memory and holds at most 4,096 changes. Older clients receive a full transfer.
+- DNSSEC negative answers currently include an apex-to-apex NSEC record that incorrectly denies existing descendants. A validating resolver using aggressive negative caching can therefore hide real items after a lookup for a missing item. Do not rely on the experimental signer for validated resolution until its denial proofs are corrected.
 - GSI and transfer operations can consume substantial DynamoDB capacity.
 - TTL defaults to five seconds, but resolvers can still cache reads and negative answers.
 - DoH does not accept UPDATE or zone-transfer operations.
