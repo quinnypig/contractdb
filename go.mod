@@ -7,7 +7,7 @@ require (
 	github.com/aws/aws-sdk-go-v2 v1.49.0
 	github.com/aws/aws-sdk-go-v2/config v1.33.25
 	github.com/aws/aws-sdk-go-v2/service/dynamodb v1.74.4
-	github.com/miekg/dns v1.1.73
+	github.com/miekg/dns v1.1.74
 )
 
 require (
@@ -24,6 +24,6 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.44.8 // indirect
 	github.com/aws/aws-sdk-go-v2/service/sts v1.54.0 // indirect
 	github.com/aws/smithy-go v1.28.11 // indirect
-	golang.org/x/net v0.57.0 // indirect
-	golang.org/x/sys v0.47.0 // indirect
+	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 )
