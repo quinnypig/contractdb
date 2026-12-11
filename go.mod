@@ -6,7 +6,7 @@ require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/aws/aws-sdk-go-v2 v1.49.1
 	github.com/aws/aws-sdk-go-v2/config v1.33.30
-	github.com/aws/aws-sdk-go-v2/service/dynamodb v1.75.0
+	github.com/aws/aws-sdk-go-v2/service/dynamodb v1.75.1
 	github.com/miekg/dns v1.1.74
 )
 
