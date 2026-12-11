@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"testing"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/miekg/dns"
 )
 
@@ -59,6 +61,58 @@ func TestUpdateInsert(t *testing.T) {
 	}
 	if s := h.serial.Load(); s != 101 {
 		t.Fatalf("serial = %d, want 101 after one commitWrite", s)
+	}
+}
+
+func TestUpdatePreservesNumberPrecision(t *testing.T) {
+	h, store := updateHandler(t)
+	h.changelog = NewMemChangeLog(100)
+	const number = "12345678901234567890123456789012345678"
+	const payload = `{"integer":9007199254740993,"nested":{"number":` + number + `},"list":[1.234567890123456789e-100]}`
+	m := newUpdate(testZone)
+	m.Insert([]dns.RR{txtUpdateRR("precise."+testZone, payload)})
+	packed, err := m.Pack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire dns.Msg
+	if err := wire.Unpack(packed); err != nil {
+		t.Fatal(err)
+	}
+	if rcode := processUpdate(context.Background(), h, &wire); rcode != dns.RcodeSuccess {
+		t.Fatalf("rcode = %s, want NOERROR", dns.RcodeToString[rcode])
+	}
+	item, err := store.Get(context.Background(), "precise")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		value any
+		want  string
+	}{
+		"integer": {item["integer"], "9007199254740993"},
+		"nested":  {item["nested"].(map[string]any)["number"], number},
+		"list":    {item["list"].([]any)[0], "1.234567890123456789e-100"},
+	} {
+		n, ok := tc.value.(json.Number)
+		if !ok || n.String() != tc.want {
+			t.Errorf("%s = %v (%T), want exact json.Number %s", name, tc.value, tc.value, tc.want)
+		}
+		av, err := unflatten(tc.value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := av.(*types.AttributeValueMemberN).Value; got != tc.want {
+			t.Errorf("DynamoDB %s = %s, want %s", name, got, tc.want)
+		}
+	}
+	deltas, ok := h.changelog.Deltas(100)
+	if !ok || len(deltas) != 1 || len(deltas[0].Added) != 1 {
+		t.Fatalf("journal = %v, ok=%v", deltas, ok)
+	}
+	const journalPayload = `{"integer":9007199254740993,"list":[1.234567890123456789e-100],"nested":{"number":` + number + `}}`
+	if got := deltas[0].Added[0].(*dns.TXT).Txt[0]; got != journalPayload {
+		t.Errorf("journal payload = %s, want %s", got, journalPayload)
 	}
 }
 
