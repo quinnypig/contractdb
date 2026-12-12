@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/base32"
+	"encoding/json"
 	"errors"
 	"net"
 	"strings"
@@ -192,6 +193,45 @@ func TestLargeItemUsesOneMultiStringTXTRecord(t *testing.T) {
 		if len(chunk) > maxTxtChunk {
 			t.Fatalf("TXT chunk is %d bytes, want <= %d", len(chunk), maxTxtChunk)
 		}
+	}
+}
+
+func TestItemTXTWirePreservesJSON(t *testing.T) {
+	for _, value := range []string{
+		`C:\tmp\new`,
+		`a "quoted" value`,
+		"line one\nline two\tend",
+		strings.Repeat("x", 243) + `\123` + strings.Repeat("y", 300),
+		strings.Repeat("x", 244) + `\123` + strings.Repeat("y", 300),
+		strings.Repeat(`\`, 300),
+		"unicode: 雪",
+	} {
+		t.Run(value[:min(len(value), 30)], func(t *testing.T) {
+			item := Item{"value": value}
+			h := NewHandler(mapStore{"wire": item}, testConfig())
+			req := new(dns.Msg)
+			req.SetQuestion("wire."+testZone, dns.TypeTXT)
+			resp := h.buildResponse(req)
+			packed, err := resp.Pack()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var wire dns.Msg
+			if err := wire.Unpack(packed); err != nil {
+				t.Fatal(err)
+			}
+			payload, err := decodeTXTStrings(wire.Answer[0].(*dns.TXT).Txt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got Item
+			if err := json.Unmarshal([]byte(payload), &got); err != nil {
+				t.Fatalf("wire TXT is invalid JSON: %v; payload=%q", err, payload)
+			}
+			if got["value"] != value {
+				t.Fatalf("wire value = %q, want %q", got["value"], value)
+			}
+		})
 	}
 }
 
