@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	github.com/BurntSushi/toml v1.6.0
-	github.com/aws/aws-sdk-go-v2 v1.49.1
+	github.com/aws/aws-sdk-go-v2 v1.50.0
 	github.com/aws/aws-sdk-go-v2/config v1.33.30
 	github.com/aws/aws-sdk-go-v2/service/dynamodb v1.75.1
 	github.com/miekg/dns v1.1.74
@@ -23,7 +23,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sso v1.40.0 // indirect
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.45.0 // indirect
 	github.com/aws/aws-sdk-go-v2/service/sts v1.56.1 // indirect
-	github.com/aws/smithy-go v1.29.0 // indirect
+	github.com/aws/smithy-go v1.30.1 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 )
