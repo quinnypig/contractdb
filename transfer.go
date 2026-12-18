@@ -138,6 +138,10 @@ func streamZone(h *Handler, w dns.ResponseWriter, req *dns.Msg, deltas []Delta) 
 			log.Printf("transfer write: %v", err)
 			return false
 		}
+		// RFC 8945 §5.3.1: every message after the first is signed over the
+		// previous MAC and the TSIG timers only. Without this, clients reject
+		// the second message of every signed transfer.
+		w.TsigTimersOnly(true)
 		return true
 	}
 
