@@ -25,7 +25,7 @@ func handleAXFR(h *Handler, w dns.ResponseWriter, req *dns.Msg) bool {
 		refuse(h, w, req)
 		return true
 	}
-	if !streamZone(h, w, req, nil) {
+	if !streamZone(h, w, req, h.serial.Load(), nil) {
 		return true // stream already handled the failure path
 	}
 	return true
@@ -71,7 +71,7 @@ func handleIXFR(h *Handler, w dns.ResponseWriter, req *dns.Msg) bool {
 		if h.changelog != nil {
 			deltas, _ = h.changelog.Deltas(clientSOA.Serial)
 		}
-		streamZone(h, w, req, deltas)
+		streamZone(h, w, req, current, deltasThrough(deltas, current))
 	}
 	return true
 }
@@ -101,7 +101,11 @@ func (h *Handler) udpCap(req *dns.Msg) int {
 // streamZone writes SOA → RRsets (or delta replay) → SOA. When deltas is nil
 // it performs a full transfer by enumerating the store. Returns false if the
 // transfer could not even start (unsupported store / transport error).
-func streamZone(h *Handler, w dns.ResponseWriter, req *dns.Msg, deltas []Delta) bool {
+//
+// serial is the zone serial the stream describes. Both SOAs carry it, so a
+// write that lands mid-stream cannot make the closing SOA claim a serial the
+// stream's contents do not reach.
+func streamZone(h *Handler, w dns.ResponseWriter, req *dns.Msg, serial uint32, deltas []Delta) bool {
 	isTCP := w.RemoteAddr().Network() == "tcp"
 
 	if req.Question[0].Qtype == dns.TypeAXFR && !isTCP {
@@ -142,7 +146,7 @@ func streamZone(h *Handler, w dns.ResponseWriter, req *dns.Msg, deltas []Delta) 
 	}
 
 	// Opening SOA.
-	if !send([]dns.RR{h.soa()}) {
+	if !send([]dns.RR{soaWithSerial(h, serial)}) {
 		return false
 	}
 
@@ -199,11 +203,24 @@ func streamZone(h *Handler, w dns.ResponseWriter, req *dns.Msg, deltas []Delta) 
 	}
 
 	// Closing SOA.
-	if !send([]dns.RR{h.soa()}) {
+	if !send([]dns.RR{soaWithSerial(h, serial)}) {
 		return false
 	}
 	h.metrics.Transfers.Add(1)
 	return true
+}
+
+// deltasThrough trims deltas to those ending exactly at serial. It returns nil
+// (full transfer) when they do not reach it: the serial is bumped before its
+// delta is journaled, and an empty or short replay would leave the client
+// believing it holds a serial whose changes it never received.
+func deltasThrough(deltas []Delta, serial uint32) []Delta {
+	for i, d := range deltas {
+		if d.Serial == serial {
+			return deltas[:i+1]
+		}
+	}
+	return nil
 }
 
 func soaWithSerial(h *Handler, serial uint32) *dns.SOA {
