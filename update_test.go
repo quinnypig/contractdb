@@ -85,8 +85,8 @@ func TestUpdateInsertMultiChunkTXT(t *testing.T) {
 func TestUpdateDelete(t *testing.T) {
 	h, store := updateHandler(t)
 	m := newUpdate(testZone)
-	// ClassNONE + TypeANY removes the whole item (RFC 2136 2.5.3/2.6.2).
-	m.Ns = append(m.Ns, anyRR("user.alice."+testZone, dns.ClassNONE))
+	// ClassANY + TypeANY removes the whole item (RFC 2136 2.5.3).
+	m.Ns = append(m.Ns, anyRR("user.alice."+testZone, dns.ClassANY))
 
 	if rcode := processUpdate(context.Background(), h, m); rcode != dns.RcodeSuccess {
 		t.Fatalf("rcode = %d (%s), want NOERROR", rcode, dns.RcodeToString[rcode])
@@ -94,6 +94,50 @@ func TestUpdateDelete(t *testing.T) {
 	item, _ := store.Get(context.Background(), "user.alice")
 	if item != nil {
 		t.Fatalf("item still present after delete: %v", item)
+	}
+}
+
+func TestSpecificTXTDeleteDoesNotRemoveOtherValue(t *testing.T) {
+	h, store := updateHandler(t)
+	h.changelog = NewMemChangeLog(100)
+	m := newUpdate(testZone)
+	m.Remove([]dns.RR{txtUpdateRR("user.alice."+testZone, `{"plan":"not-the-stored-value"}`)})
+	packed, err := m.Pack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire dns.Msg
+	if err := wire.Unpack(packed); err != nil {
+		t.Fatal(err)
+	}
+	if rcode := processUpdate(context.Background(), h, &wire); rcode != dns.RcodeRefused {
+		t.Errorf("rcode = %s, want REFUSED for unsupported value-specific deletion", dns.RcodeToString[rcode])
+	}
+	item, _ := store.Get(context.Background(), "user.alice")
+	if item == nil || item["plan"] != "enterprise" {
+		t.Errorf("nonmatching value-specific deletion changed the item: %v", item)
+	}
+	if h.serial.Load() != 100 || h.metrics.Updates.Load() != 0 {
+		t.Error("refused deletion must not advance serial or update count")
+	}
+	if deltas, ok := h.changelog.Deltas(100); !ok || len(deltas) != 0 {
+		t.Errorf("refused deletion journal = %v, ok=%v", deltas, ok)
+	}
+}
+
+func TestSpecificTXTDeleteRefusesWholePacket(t *testing.T) {
+	h, store := updateHandler(t)
+	m := newUpdate(testZone)
+	m.Remove([]dns.RR{txtUpdateRR("user.alice."+testZone, `{"plan":"other"}`)})
+	m.Insert([]dns.RR{txtUpdateRR("new-owner."+testZone, `{"plan":"new"}`)})
+	if rcode := processUpdate(context.Background(), h, m); rcode != dns.RcodeRefused {
+		t.Fatalf("rcode = %s, want REFUSED", dns.RcodeToString[rcode])
+	}
+	if item, _ := store.Get(context.Background(), "user.alice"); item == nil {
+		t.Fatal("refused packet deleted the existing item")
+	}
+	if item, _ := store.Get(context.Background(), "new-owner"); item != nil {
+		t.Fatal("refused packet partially inserted another item")
 	}
 }
 
