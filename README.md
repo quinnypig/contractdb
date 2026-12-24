@@ -99,6 +99,7 @@ An UPDATE inserts or replaces an item with an IN/TXT record and deletes it with 
 ## Important limitations
 
 - DynamoDB items are represented as JSON, so DynamoDB binary/set type distinctions are not fully reversible through UPDATE payloads.
+- UPDATE prerequisites and writes are separate storage operations, without transaction isolation. Concurrent create-if-absent requests can both succeed and overwrite the same item; single-owner packets do not prevent this race. See [the isolation finding and bounded model](models/README.md).
 - The IXFR journal is in memory and holds at most 4,096 changes. Older clients receive a full transfer.
 - GSI and transfer operations can consume substantial DynamoDB capacity.
 - TTL defaults to five seconds, but resolvers can still cache reads and negative answers.
