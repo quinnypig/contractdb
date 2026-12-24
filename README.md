@@ -89,6 +89,8 @@ contractdb-key.          c3VwZXItc2VjcmV0LXJlcGxhY2UtbWU=
 
 An UPDATE inserts or replaces an item with an IN/TXT record and deletes it with the standard `RemoveName` or TXT-RRset deletion form. The TXT payload must be a JSON object. To preserve RFC 2136 atomicity over the storage interface, one UPDATE packet may affect only one owner name. Successful writes advance the SOA serial, enter the in-memory IXFR journal, and send NOTIFY to configured secondaries.
 
+Value-specific deletions (`CLASS=NONE`, such as `dns.Msg.Remove`) are refused. Use `RemoveName` or `RemoveRRset` (`CLASS=ANY`) to delete the item; a value-specific deletion must never be treated as an unconditional item deletion.
+
 ## Optional protocol features
 
 - Configure `dynamodb.gsis` (or `-gsi index=attribute`) to expose equality queries on selected string-key GSIs.
