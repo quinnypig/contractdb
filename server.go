@@ -380,9 +380,16 @@ func txtRR(name string, ttl uint32, s string) *dns.TXT {
 }
 
 func txtRRChunks(name string, ttl uint32, chunks []string) *dns.TXT {
+	// miekg/dns treats TXT fields as escaped presentation strings: Pack
+	// consumes backslashes. Escape each raw chunk independently, after
+	// splitting on the 255-byte wire limit, so JSON escapes survive intact.
+	escaped := make([]string, len(chunks))
+	for i, chunk := range chunks {
+		escaped[i] = strings.ReplaceAll(chunk, `\`, `\\`)
+	}
 	return &dns.TXT{
 		Hdr: dns.RR_Header{Name: name, Rrtype: dns.TypeTXT, Class: dns.ClassINET, Ttl: ttl},
-		Txt: chunks,
+		Txt: escaped,
 	}
 }
 
