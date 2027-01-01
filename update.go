@@ -128,7 +128,9 @@ func processUpdate(ctx context.Context, h *Handler, req *dns.Msg) int {
 			return dns.RcodeFormatError
 		}
 		var item Item
-		if err := json.Unmarshal([]byte(payload), &item); err != nil {
+		decoder := json.NewDecoder(strings.NewReader(payload))
+		decoder.UseNumber()
+		if err := decoder.Decode(&item); err != nil {
 			return dns.RcodeFormatError
 		}
 		inserts = append(inserts, insertion{pk: key, item: item})
