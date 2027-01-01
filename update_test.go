@@ -144,6 +144,42 @@ func TestUpdateInvalidJSONRejected(t *testing.T) {
 	}
 }
 
+func TestUpdateRejectsNonObjectJSONWithoutReplacingItem(t *testing.T) {
+	for _, payload := range []string{"null", " null ", "[]", "123", `"text"`} {
+		t.Run(payload, func(t *testing.T) {
+			h, store := updateHandler(t)
+			h.changelog = NewMemChangeLog(100)
+			m := newUpdate(testZone)
+			m.Insert([]dns.RR{txtUpdateRR("user.alice."+testZone, payload)})
+			if rcode := processUpdate(context.Background(), h, m); rcode != dns.RcodeFormatError {
+				t.Errorf("rcode = %s, want FORMERR", dns.RcodeToString[rcode])
+			}
+			item, _ := store.Get(context.Background(), "user.alice")
+			if item == nil || item["plan"] != "enterprise" {
+				t.Errorf("non-object payload replaced the stored item: %v", item)
+			}
+			if h.serial.Load() != 100 || h.metrics.Updates.Load() != 0 {
+				t.Error("invalid payload advanced serial or update count")
+			}
+			if deltas, ok := h.changelog.Deltas(100); !ok || len(deltas) != 0 {
+				t.Errorf("invalid payload journal = %v, ok=%v", deltas, ok)
+			}
+		})
+	}
+}
+
+func TestUpdateAcceptsEmptyJSONObject(t *testing.T) {
+	h, store := updateHandler(t)
+	m := newUpdate(testZone)
+	m.Insert([]dns.RR{txtUpdateRR("empty."+testZone, `{}`)})
+	if rcode := processUpdate(context.Background(), h, m); rcode != dns.RcodeSuccess {
+		t.Fatalf("rcode = %s, want NOERROR for an empty object", dns.RcodeToString[rcode])
+	}
+	if item, _ := store.Get(context.Background(), "empty"); item == nil || len(item) != 0 {
+		t.Fatalf("stored item = %v, want an empty object", item)
+	}
+}
+
 func TestUpdateNonTXTInsertRefused(t *testing.T) {
 	h, store := updateHandler(t)
 	m := newUpdate(testZone)
