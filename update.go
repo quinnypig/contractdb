@@ -88,8 +88,7 @@ func processUpdate(ctx context.Context, h *Handler, req *dns.Msg) int {
 		name := strings.ToLower(hdr.Name)
 
 		switch {
-		case (hdr.Class == dns.ClassANY && (hdr.Rrtype == dns.TypeANY || hdr.Rrtype == dns.TypeTXT)) ||
-			(hdr.Class == dns.ClassNONE && (hdr.Rrtype == dns.TypeANY || hdr.Rrtype == dns.TypeTXT)):
+		case hdr.Class == dns.ClassANY && (hdr.Rrtype == dns.TypeANY || hdr.Rrtype == dns.TypeTXT):
 			key, ok := parseKey(h.cfg.Zone, name)
 			if !ok {
 				return dns.RcodeNotZone
